@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mathur 24/7 Control Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9; --card: #ffffff; --text: #111827; --muted: #6b7280; --border: #e5e7eb;
+      --topbar: #111827; --topbar-text: #ffffff; --sidebar: #141619;
+    }
+    body.dark {
+      --bg: #0d1117; --card: #161b22; --text: #e6edf3; --muted: #8b949e; --border: #30363d;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 74px; transition: background 0.2s; }
+
+    /* Top Header */
+    .topbar { position: sticky; top: 0; z-index: 30; background: var(--topbar); color: var(--topbar-text); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+    .brand-icon { width: 28px; height: 28px; border-radius: 7px; background: #6366f1; display: grid; place-items: center; font-size: 0.9rem; }
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+    .btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 6px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+    .btn-dark { background: #1f2937; color: #fff; border-color: #374151; }
+    .btn-csv { background: #10b981; color: #fff; border: none; }
+
+    /* Sidebar Drawer */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 40; display: none; }
+    .overlay.show { display: block; }
+    .sidebar { position: fixed; top: 0; left: -270px; width: 260px; height: 100%; background: var(--sidebar); color: #e5e7eb; z-index: 50; transition: left 0.25s; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; }
+    .sidebar.open { left: 0; }
+    .side-title { font-size: 1rem; font-weight: 700; color: #fff; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .side-sec { font-size: 0.72rem; color: #9ca3af; text-transform: uppercase; margin: 14px 0 6px; letter-spacing: 0.05em; }
+    .nav-item { padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; color: #d1d5db; margin-bottom: 4px; }
+    .nav-item.active, .nav-item:hover { background: #262b33; color: #fff; font-weight: 600; }
+    .side-footer { border-top: 1px solid #2d333b; padding-top: 12px; font-size: 0.8rem; color: #9ca3af; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; margin-right: 6px; }
+
+    /* Main Container */
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 14px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .search-box { flex: 1; min-width: 180px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.88rem; }
+
+    /* 4 Summary Cards (Screenshot Style) */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .scard { border-radius: 14px; padding: 16px; border: 1px solid var(--border); }
+    .c-purple { background: linear-gradient(135deg, #5b46d6, #7c3aed); color: #fff; border: none; }
+    .c-neutral { background: var(--card); }
+    .c-blue { background: #e8f1ff; color: #1e3a8a; border-color: #bfdbfe; }
+    .c-peach { background: #fff1eb; color: #7c2d12; border-color: #fed7aa; }
+    body.dark .c-blue { background: #172554; color: #dbeafe; border-color: #1e40af; }
+    body.dark .c-peach { background: #431407; color: #ffedd5; border-color: #9a3412; }
+
+    .sc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .sc-title { font-size: 0.88rem; font-weight: 600; opacity: 0.9; }
+    .sc-num { font-size: 1.7rem; font-weight: 800; }
+    .prog { height: 7px; border-radius: 99px; background: rgba(128,128,128,0.22); overflow: hidden; margin-bottom: 12px; display: flex; }
+    .p-green { background: #10b981; } .p-orange { background: #f59e0b; } .p-red { background: #ef4444; } .p-blue { background: #3b82f6; }
+    .sc-row { display: flex; justify-content: space-between; font-size: 0.82rem; margin-top: 6px; }
+
+    /* Panel / Table */
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 16px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .panel-title { font-size: 0.98rem; font-weight: 700; }
+    .panel-sub { font-size: 0.78rem; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; background: rgba(128,128,128,0.06); }
+    .badge { padding: 3px 9px; border-radius: 99px; font-size: 0.73rem; font-weight: 700; display: inline-block; }
+    .b-ok { background: #dcfce7; color: #166534; }
+    .b-err { background: #fee2e2; color: #991b1b; }
+    .b-warn { background: #fef3c7; color: #92400e; }
+
+    /* Bottom Mobile Nav */
+    .bnav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 4px; z-index: 30; }
+    .bitem { flex: 1; text-align: center; font-size: 0.72rem; color: var(--muted); cursor: pointer; padding: 4px 0; border-radius: 8px; }
+    .bitem.active { background: #111827; color: #fff; font-weight: 700; }
+    body.dark .bitem.active { background: #3b82f6; color: #fff; }
+    .view { display: none; } .view.active { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="brand" onclick="toggleSide(true)">
+      <div class="brand-icon">⚡</div>
+      <span>Mathur Control</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-dark" onclick="document.body.classList.toggle('dark')">🌙</button>
+      <button class="btn btn-dark" onclick="loadData()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="overlay" id="overlay" onclick="toggleSide(false)"></div>
+  <div class="sidebar" id="sidebar">
+    <div>
+      <div class="side-title">⚡ Mathur Dashboard</div>
+      <div class="side-sec">Categories</div>
+      <div class="nav-item active" onclick="switchTab('overview', this)">📊 Overview</div>
+      <div class="nav-item" onclick="switchTab('active', this)">✅ Active / Working IDs</div>
+      <div class="nav-item" onclick="switchTab('locked', this)">🔒 Locked / Checkpoint</div>
+      <div class="nav-item" onclick="switchTab('usa', this)">🇺🇸 USA & DP/Cover</div>
+      <div class="side-sec">Exports</div>
+      <div class="nav-item" onclick="downloadCSV('ALL')">📥 Export All (Excel CSV)</div>
+      <div class="nav-item" onclick="downloadCSV('ACTIVE')">📥 Export Active IDs</div>
+      <div class="nav-item" onclick="downloadCSV('LOCKED')">📥 Export Locked IDs</div>
+    </div>
+    <div class="side-footer">
+      <div><span class="live-dot"></span><b>Cloud Synced</b></div>
+      <div id="side-time" style="margin-top:4px;">Loading...</div>
+      <div style="margin-top:10px;color:#fff;font-weight:600;">Vishal Mathur</div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="controls">
+      <input class="search-box" id="searchInput" type="text" placeholder="🔍 Search ID, Label, Status..." oninput="renderAll()" />
+      <button class="btn btn-csv" onclick="downloadCSV('ALL')">⬇ Download All CSV</button>
+    </div>
+
+    <!-- TAB 1: OVERVIEW -->
+    <div id="view-overview" class="view active">
+      <div class="cards" id="summaryCards"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Daily Activity Trend (7 Days)</div>
+            <div class="panel-sub" id="cursorLine">Loop cursors loading...</div>
+          </div>
+        </div>
+        <div style="height:210px;"><canvas id="trendChart"></canvas></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">All IDs Master Status</div>
+            <div class="panel-sub">Saari IDs ka combined status</div>
+          </div>
+          <button class="btn btn-csv" onclick="downloadCSV('ALL')">Download CSV</button>
+        </div>
+        <div class="table-wrap"><table id="tbl-all"></table></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: ACTIVE IDs -->
+    <div id="view-active" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">✅ Active / Working IDs</div>
+            <div class="panel-sub">Sirf wahi IDs jin par 24/7 kaam chal raha hai</div>
+          </div>
+          <button class="btn btn-csv" onclick="downloadCSV('ACTIVE')">Download Active CSV</button>
+        </div>
+        <div class="table-wrap"><table id="tbl-active"></table></div>
+      </div>
+    </div>
+
+    <!-- TAB 3: LOCKED IDs -->
+    <div id="view-locked" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">🔒 Locked / Checkpoint / Suspended IDs</div>
+            <div class="panel-sub">Alag category — Excel mein export karke review kar sakte hain</div>
+          </div>
+          <button class="btn btn-csv" onclick="downloadCSV('LOCKED')">Download Locked CSV</button>
+        </div>
+        <div class="table-wrap"><table id="tbl-locked"></table></div>
+      </div>
+    </div>
+
+    <!-- TAB 4: USA & MEDIA -->
+    <div id="view-usa" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">🇺🇸 USA Details & DP/Cover Progress</div>
+            <div class="panel-sub">1–100 USA profile loop aur photo status</div>
+          </div>
+          <button class="btn btn-csv" onclick="downloadCSV('USA')">Download USA CSV</button>
+        </div>
+        <div class="table-wrap"><table id="tbl-usa"></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <div class="bnav">
+    <div class="bitem active" id="b-overview" onclick="switchTab('overview')">📊<br>Overview</div>
+    <div class="bitem" id="b-active" onclick="switchTab('active')">✅<br>Active</div>
+    <div class="bitem" id="b-locked" onclick="switchTab('locked')">🔒<br>Locked</div>
+    <div class="bitem" id="b-usa" onclick="switchTab('usa')">🇺🇸<br>USA/DP</div>
+    <div class="bitem" onclick="toggleSide(true)">☰<br>More</div>
+  </div>
+
+  <script>
+    let DATA = null;
+    let chartObj = null;
+
+    function toggleSide(open) {
+      document.getElementById('sidebar').classList.toggle('open', open);
+      document.getElementById('overlay').classList.toggle('show', open);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById('view-' + tab).classList.add('active');
+      document.querySelectorAll('.bitem').forEach(b => b.classList.remove('active'));
+      const bi = document.getElementById('b-' + tab);
+      if (bi) bi.classList.add('active');
+      toggleSide(false);
+    }
+
+    function pct(part, total) { return total ? Math.round((part / total) * 100) : 0; }
+
+    function renderAll() {
+      if (!DATA) return;
+      const q = (document.getElementById('searchInput').value || '').toLowerCase();
+      const s = DATA.stats;
+      const accs = (DATA.accounts || []).filter(a =>
+        a.label.toLowerCase().includes(q) || a.status.toLowerCase().includes(q) || a.uid.toLowerCase().includes(q)
+      );
+
+      document.getElementById('side-time').textContent = 'Updated: ' + DATA.updated_at;
+      document.getElementById('cursorLine').textContent =
+        `Next USA: #${DATA.cursors.usa_next}/100  |  Next DP: #${DATA.cursors.dp_next}  |  Next Cover: #${DATA.cursors.cover_next}`;
+
+      const actP = pct(s.active, s.total);
+      const lockP = pct(s.locked, s.total);
+      const usaP = pct(s.usa_done, s.total);
+      const covP = pct(s.cover_done, s.total);
+
+      document.getElementById('summaryCards').innerHTML = `
+        <div class="scard c-purple">
+          <div class="sc-head"><span class="sc-title">Working / Active IDs</span><span class="sc-num">${s.active}</span></div>
+          <div class="prog"><div class="p-green" style="width:${actP}%"></div><div class="p-orange" style="width:${100-actP}%"></div></div>
+          <div class="sc-row"><span>USA Details Filled</span><b>${s.usa_done} (${usaP}%)</b></div>
+          <div class="sc-row"><span>Cover/DP Done</span><b>${s.cover_done} (${covP}%)</b></div>
+        </div>
+        <div class="scard c-neutral">
+          <div class="sc-head"><span class="sc-title">All IDs</span><span class="sc-num">${s.total}</span></div>
+          <div class="prog"><div class="p-green" style="width:${actP}%"></div><div class="p-red" style="width:${lockP}%"></div></div>
+          <div class="sc-row"><span>Active</span><b>${s.active} (${actP}%)</b></div>
+          <div class="sc-row"><span>Locked / Checkpoint</span><b>${s.locked} (${lockP}%)</b></div>
+        </div>
+        <div class="scard c-blue">
+          <div class="sc-head"><span class="sc-title">USA & Profile Setup</span><span class="sc-num">${s.usa_done}</span></div>
+          <div class="prog"><div class="p-blue" style="width:${usaP}%"></div></div>
+          <div class="sc-row"><span>USA Filled</span><b>${s.usa_done} (${usaP}%)</b></div>
+          <div class="sc-row"><span>USA Pending</span><b>${s.usa_pending}</b></div>
+        </div>
+        <div class="scard c-peach">
+          <div class="sc-head"><span class="sc-title">Locked / Issues</span><span class="sc-num">${s.locked}</span></div>
+          <div class="prog"><div class="p-red" style="width:${lockP}%"></div></div>
+          <div class="sc-row"><span>Checkpoint</span><b>${s.checkpoint}</b></div>
+          <div class="sc-row"><span>Suspended / Locked</span><b>${s.locked - s.checkpoint}</b></div>
+        </div>
+      `;
+
+      const rowHtml = (list, mode) => {
+        if (!list.length) return '<tr><td colspan="6" style="text-align:center;color:var(--muted);">Koi record nahi mila.</td></tr>';
+        if (mode === 'LOCKED') {
+          return `<thead><tr><th>#</th><th>ID / Label</th><th>Status</th><th>Reason</th><th>Last Active</th></tr></thead><tbody>` +
+            list.map(a => `<tr><td>${a.sr}</td><td><b>${a.label}</b></td><td><span class="badge b-err">${a.status}</span></td><td>${a.reason}</td><td>${a.last_active}</td></tr>`).join('') + '</tbody>';
+        }
+        if (mode === 'USA') {
+          return `<thead><tr><th>#</th><th>ID / Label</th><th>DP</th><th>Cover</th><th>USA Details</th><th>Profile #</th></tr></thead><tbody>` +
+            list.map(a => `<tr><td>${a.sr}</td><td><b>${a.label}</b></td><td><span class="badge ${a.dp_done?'b-ok':'b-warn'}">${a.dp_done?'Done':'Pending'}</span></td><td><span class="badge ${a.cover_done?'b-ok':'b-warn'}">${a.cover_done?'Done':'Pending'}</span></td><td><span class="badge ${a.usa_done?'b-ok':'b-warn'}">${a.usa_done?'Done':'Pending'}</span></td><td>${a.usa_profile_id}</td></tr>`).join('') + '</tbody>';
+        }
+        return `<thead><tr><th>#</th><th>ID / Label</th><th>Status</th><th>USA</th><th>Cover</th><th>Today (C/L/P)</th></tr></thead><tbody>` +
+          list.map(a => `<tr><td>${a.sr}</td><td><b>${a.label}</b></td><td><span class="badge ${a.category==='ACTIVE'?'b-ok':'b-err'}">${a.status}</span></td><td><span class="badge ${a.usa_done?'b-ok':'b-warn'}">${a.usa_done?'#'+a.usa_profile_id:'Pending'}</span></td><td><span class="badge ${a.cover_done?'b-ok':'b-warn'}">${a.cover_done?'Done':'Pending'}</span></td><td>${a.comments_today} / ${a.likes_today} / ${a.posts_today}</td></tr>`).join('') + '</tbody>';
+      };
+
+      document.getElementById('tbl-all').innerHTML = rowHtml(accs, 'ALL');
+      document.getElementById('tbl-active').innerHTML = rowHtml(accs.filter(a => a.category === 'ACTIVE'), 'ACTIVE');
+      document.getElementById('tbl-locked').innerHTML = rowHtml(accs.filter(a => a.category === 'LOCKED'), 'LOCKED');
+      document.getElementById('tbl-usa').innerHTML = rowHtml(accs, 'USA');
+
+      // Chart
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      if (chartObj) chartObj.destroy();
+      chartObj = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: DATA.trend.map(t => t.date),
+          datasets: [
+            { label: 'Comments', data: DATA.trend.map(t => t.comments), borderColor: '#f97316', tension: 0.35 },
+            { label: 'Likes', data: DATA.trend.map(t => t.likes), borderColor: '#3b82f6', tension: 0.35 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } }
+      });
+    }
+
+    function downloadCSV(type) {
+      if (!DATA || !DATA.accounts) return;
+      let list = DATA.accounts;
+      if (type === 'ACTIVE') list = list.filter(a => a.category === 'ACTIVE');
+      if (type === 'LOCKED') list = list.filter(a => a.category === 'LOCKED');
+
+      const headers = ['Sr', 'UID', 'Label', 'Category', 'Status', 'DP_Done', 'Cover_Done', 'USA_Done', 'USA_Profile_ID', 'Comments_Today', 'Likes_Today', 'Posts_Today', 'Reason', 'Last_Active'];
+      const rows = list.map(a => [a.sr, a.uid, a.label, a.category, a.status, a.dp_done, a.cover_done, a.usa_done, a.usa_profile_id, a.comments_today, a.likes_today, a.posts_today, a.reason, a.last_active]
+        .map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(','));
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Mathur_${type}_IDs_${new Date().toISOString().slice(0,10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function loadData() {
+      fetch('./dashboard_data.json?t=' + Date.now())
+        .then(r => r.json())
+        .then(d => { DATA = d; renderAll(); })
+        .catch(() => alert('dashboard_data.json nahi mila! Pehle dashboard_sync.py chalayein.'));
+    }
+    loadData();
+  </script>
+</body>
+</html>
