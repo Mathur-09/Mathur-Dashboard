@@ -1,13 +1,13 @@
 {
-  "updated_at": "26 Dec 2026, 02:18 AM",
+  "updated_at": "26 Dec 2026, 10:55 AM",
   "stats": {
-    "total": 0,
-    "active": 0,
+    "total": 1,
+    "active": 1,
     "locked": 0,
     "checkpoint": 0,
     "suspended": 0,
     "usa_done": 0,
-    "usa_pending": 0,
+    "usa_pending": 1,
     "cover_done": 0,
     "dp_done": 0
   },
@@ -53,5 +53,22 @@
       "likes": 0
     }
   ],
-  "accounts": []
+  "accounts": [
+    {
+      "sr": 1,
+      "uid": "100004791603123",
+      "label": "ID_1_100004791603123",
+      "category": "ACTIVE",
+      "status": "ACTIVE",
+      "reason": "Running smoothly",
+      "dp_done": false,
+      "cover_done": false,
+      "usa_done": false,
+      "usa_profile_id": "-",
+      "comments_today": 0,
+      "likes_today": 0,
+      "posts_today": 0,
+      "last_active": "2026-12-26"
+    }
+  ]
 }
